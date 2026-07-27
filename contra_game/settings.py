@@ -1,0 +1,124 @@
+"""
+魂斗罗风格游戏 - 全局设置
+"""
+
+# 屏幕设置
+SCREEN_WIDTH = 960
+SCREEN_HEIGHT = 640
+FPS = 60
+TITLE = "魂斗罗 - Contra"
+SPRITE_SCALE = 1.6  # 精灵放大比例
+
+# 物理常量
+GRAVITY = 1.2
+PLAYER_SPEED = 6
+PLAYER_JUMP = -16
+MAX_FALL_SPEED = 18
+JUMP_CUT_VELOCITY = -5  # 提前松键时减低上升速度，实现可变跳跃高度
+
+# 颜色定义
+BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+BLUE = (0, 0, 255)
+YELLOW = (255, 255, 0)
+ORANGE = (255, 165, 0)
+CYAN = (0, 255, 255)
+MAGENTA = (255, 0, 255)
+GRAY = (128, 128, 128)
+DARK_GRAY = (64, 64, 64)
+LIGHT_GRAY = (192, 192, 192)
+DARK_GREEN = (0, 100, 0)
+BROWN = (139, 69, 19)
+DARK_BROWN = (101, 67, 33)
+SKY_BLUE = (100, 150, 255)
+DARK_SKY = (20, 30, 60)
+
+# 玩家设置
+PLAYER_START_LIVES = 3
+PLAYER_INVINCIBLE_TIME = 90  # 帧数
+PLAYER_MAX_HEALTH = 5
+
+# 武器设置
+WEAPON_NORMAL = "normal"
+WEAPON_SPREAD = "spread"
+WEAPON_MACHINE = "machine"
+WEAPON_LASER = "laser"
+
+WEAPON_CONFIG = {
+    "normal": {
+        "name": "普通枪",
+        "damage": 1,
+        "cooldown": 15,
+        "bullet_speed": 10,
+        "bullets_per_shot": 1,
+        "spread_angle": 0,
+    },
+    "spread": {
+        "name": "散弹枪 S",
+        "damage": 1,
+        "cooldown": 25,
+        "bullet_speed": 8,
+        "bullets_per_shot": 5,
+        "spread_angle": 25,
+    },
+    "machine": {
+        "name": "机关枪 M",
+        "damage": 1,
+        "cooldown": 5,
+        "bullet_speed": 12,
+        "bullets_per_shot": 1,
+        "spread_angle": 0,
+    },
+    "laser": {
+        "name": "激光枪 L",
+        "damage": 3,
+        "cooldown": 30,
+        "bullet_speed": 15,
+        "bullets_per_shot": 1,
+        "spread_angle": 0,
+    },
+}
+
+# 子弹大小
+BULLET_W = 10
+BULLET_H = 6
+
+# 关卡设置
+LEVEL_LENGTH = 4800
+TILE_SIZE = 32
+GROUND_OFFSET_Y = 80  # 地形整体上移1个人物高度
+
+# 水域参数
+WATER_GRAVITY = 0.3      # 水中重力
+WATER_BUOYANCY = -1.5    # 浮力
+WATER_MAX_FALL = 3       # 水中最大下落速度
+WATER_SWIM_SPEED = 4     # 水中游泳速度
+
+# 子弹最大存活帧数（防止漏网积累）
+BULLET_MAX_LIFE = 180
+MAX_PLAYER_BULLETS = 200
+MAX_ENEMY_BULLETS = 300
+
+# 敌人设置
+ENEMY_TYPES = {
+    "soldier": {"health": 2, "speed": 2, "score": 100},
+    "turret": {"health": 4, "speed": 0, "score": 200},
+    "runner": {"health": 1, "speed": 3.5, "score": 150},
+    "flyer": {"health": 2, "speed": 3, "score": 200},
+    "sniper": {"health": 2, "speed": 1, "score": 250},   # 狙击兵：站平台精准射击
+    "heavy":  {"health": 6, "speed": 1.5, "score": 300},  # 重甲兵：厚血慢移三连发
+}
+
+# Boss设置
+BOSS_HEALTH = 50
+BOSS_SCORE = 5000
+
+# 道具设置
+POWERUP_TYPES = ["spread", "machine", "laser", "health", "life"]
+POWERUP_SIZE = 40
+
+# 屏幕震动参数
+SCREEN_SHAKE_DECAY = 0.85
+SCREEN_SHAKE_INTENSITY = 8
