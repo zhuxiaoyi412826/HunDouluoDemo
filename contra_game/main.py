@@ -54,7 +54,7 @@ class Game:
         pygame.mouse.set_visible(False)
         
         # 素材
-        self.assets = Assets()
+        self.assets = Assets(detail_level=1)
         
         # UI
         self.ui = UI(self.assets)
@@ -93,6 +93,25 @@ class Game:
         # Boss战标记
         self.boss_spawned = False
         self.boss_defeated = False
+
+        # ==== 商店与设置系统 ====
+        self.shop_open = False
+        self.shop_message = ""
+        self.shop_msg_timer = 0
+        self.settings_open = False
+        self.settings = {
+            "show_fps": False,
+            "keep_screen": False,
+            "detail_level": 1,
+            "master_vol": 0.7,
+            "ambient_vol": 0.5,
+            "inf_gold": False,
+            "inf_diamond": False,
+            "inf_ammo": False,
+            "god_mode": False,
+        }
+        # 鼠标单次点击位置（MOUSEBUTTONDOWN时记录，处理后清除）
+        self.mouse_click_pos = None
     
     def _init_sounds(self):
         """初始化音效（使用pygame mixer Sound + 程序化波形）"""
@@ -147,6 +166,48 @@ class Game:
                 self.sounds[name].play()
             except Exception:
                 pass
+
+    def _apply_detail_level(self):
+        """检测精细度变更并重新生成素材"""
+        target = self.settings.get("detail_level", 1)
+        if target == self.assets.detail_level:
+            return
+        # 重新生成所有素材
+        self.assets.regenerate(target)
+        # 刷新所有实体的精灵引用
+        self._refresh_all_sprites()
+
+    def _refresh_all_sprites(self):
+        """素材重生成后刷新所有实体的image引用"""
+        if self.player:
+            # 玩家每帧从assets.get()更新image，无需手动刷新
+            pass
+        if self.level:
+            # 刷新平台
+            for plat in self.level.platforms:
+                ptype = getattr(plat, "plat_type", None)
+                if ptype:
+                    plat.image = self.assets.get(ptype)
+            # 刷新敌人
+            for enemy in self.level.enemies:
+                img = self.assets.get(f"enemy_{enemy.enemy_type}")
+                if img:
+                    old_bottom = enemy.rect.bottom
+                    old_centerx = enemy.rect.centerx
+                    enemy.image = img
+                    enemy.rect = img.get_rect()
+                    enemy.rect.bottom = old_bottom
+                    enemy.rect.centerx = old_centerx
+        # 刷新Boss
+        if self.boss and self.boss.health > 0:
+            img = self.assets.get("boss")
+            if img:
+                old_bottom = self.boss.rect.bottom
+                old_centerx = self.boss.rect.centerx
+                self.boss.image = img
+                self.boss.rect = img.get_rect()
+                self.boss.rect.bottom = old_bottom
+                self.boss.rect.centerx = old_centerx
     
     def _cap_bullets(self, group, max_count):
         """限制子弹数量，超过则删掉最旧的"""
@@ -169,6 +230,9 @@ class Game:
         self.boss_spawned = False
         self.boss_defeated = False
         self.death_alpha = 0
+        self.shop_open = False
+        self.settings_open = False
+        self.shop_message = ""
         
         # 创建关卡
         self.level = Level(self.assets)
@@ -178,9 +242,9 @@ class Game:
         self.enemy_bullets.empty()
         self.particles.empty()
         
-        # 创建玩家（站在地面上）
+        # 创建玩家（站在地面上）— 使用实际图片高度计算
         GY = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
-        player_h = int(48 * SPRITE_SCALE)
+        player_h = self.assets.get("player_stand").get_height()
         self.player = Player(100, GY - player_h, self.assets)
         
         # Boss
@@ -196,8 +260,43 @@ class Game:
                 
                 self._handle_events()
                 
-                if self.state == "playing":
+                # 检测精细度变更并重新生成素材
+                self._apply_detail_level()
+                
+                # 商店/设置开启时显示系统鼠标，否则隐藏用自定义准星
+                pygame.mouse.set_visible(self.shop_open or self.settings_open)
+                
+                if self.state == "playing" and not self.shop_open and not self.settings_open:
                     self._update()
+                
+                # 商店消息计时器
+                if self.shop_msg_timer > 0:
+                    self.shop_msg_timer -= 1
+                    if self.shop_msg_timer == 0:
+                        self.shop_message = ""
+                
+                # 应用调试设置
+                if self.player and self.state == "playing":
+                    if self.settings.get("god_mode"):
+                        self.player.invincible_timer = max(self.player.invincible_timer, 10)
+                    if self.settings.get("inf_gold"):
+                        self.player.gold = 99999
+                    if self.settings.get("inf_diamond"):
+                        self.player.diamonds = 9999
+                    if self.settings.get("inf_ammo"):
+                        self.player.weapon_cooldown = 0
+                
+                # 应用音量设置
+                if self.audio_enabled:
+                    vol = self.settings.get("master_vol", 0.7)
+                    for snd in self.sounds.values():
+                        snd.set_volume(vol * 0.3)
+                
+                # 亮屏设置
+                try:
+                    pygame.display.set_allow_screensaver(not self.settings.get("keep_screen", False))
+                except Exception:
+                    pass
                 
                 self._render()
             except Exception as e:
@@ -232,6 +331,7 @@ class Game:
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 1:
                     self.mouse_pressed = (True, self.mouse_pressed[1], self.mouse_pressed[2])
+                    self.mouse_click_pos = event.pos
                 elif event.button == 3:
                     self.mouse_pressed = (self.mouse_pressed[0], self.mouse_pressed[1], True)
             
@@ -258,8 +358,16 @@ class Game:
         elif self.state == "playing":
             if key == pygame.K_p:
                 self.state = "paused"
+            elif key == pygame.K_b:
+                self.shop_open = not self.shop_open
+                self.settings_open = False
+                self.shop_message = ""
             elif key == pygame.K_ESCAPE:
-                self.state = "start"
+                if self.shop_open or self.settings_open:
+                    self.shop_open = False
+                    self.settings_open = False
+                else:
+                    self.state = "start"
         
         elif self.state == "paused":
             if key == pygame.K_p:
@@ -297,7 +405,7 @@ class Game:
             else:
                 if self.player.lives > 0:
                     GY = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
-                    player_h = int(48 * SPRITE_SCALE)
+                    player_h = self.assets.get("player_stand").get_height()
                     self.player.respawn(100, GY - player_h)
                     self.death_timer = 0
                     self.death_alpha = 0
@@ -342,7 +450,7 @@ class Game:
         self.level.update_camera(self.player)
         
         # 更新Boss
-        if self.boss and self.boss.alive():
+        if self.boss and self.boss.health > 0:
             self.boss.update(self.player, self.level.platforms,
                            self.enemy_bullets, self.particles,
                            self.level.camera_x)
@@ -354,11 +462,11 @@ class Game:
         self._check_boss_spawn()
         
         # 关卡完成检查 — Boss击败且到达终点
-        if self.boss_defeated and self.player.rect.x > 4500:
+        if self.boss_defeated and self.player.hitbox.x > 4500:
             self.state = "level_complete"
         
         # 掉出地图
-        if self.player.rect.top > SCREEN_HEIGHT + 50:
+        if self.player.hitbox.top > SCREEN_HEIGHT + 50:
             self.player.health = 0
             self.player.die()
             self.death_timer = 0
@@ -393,7 +501,7 @@ class Game:
                 continue
             
             # 碰撞Boss
-            if self.boss and self.boss.alive():
+            if self.boss and self.boss.health > 0:
                 if bullet.rect.colliderect(self.boss.rect):
                     self.play_sound("boss_hit")
                     score = self.boss.hit(bullet.damage)
@@ -412,41 +520,43 @@ class Game:
                                 self.particles
                             )
                         self.play_sound("explosion")
+                        self.boss = None  # Boss击败后清理引用
         
-        # 敌人子弹 vs 玩家
+        # 敌人子弹 vs 玩家 — 使用hitbox（角色身体碰撞框）
         for bullet in self.enemy_bullets:
             bx = bullet.rect.x - self.level.camera_x
             if bx < -50 or bx > SCREEN_WIDTH + 50:
                 bullet.kill()
                 continue
             
-            if bullet.rect.colliderect(self.player.rect):
+            if bullet.rect.colliderect(self.player.hitbox):
                 if self.player.invincible_timer <= 0:
                     self.player.hit(bullet.damage)
                     self.play_sound("hit")
                     self._trigger_shake(4)
-                    spawn_explosion(self.player.rect.centerx, self.player.rect.centery, self.particles)
+                    spawn_explosion(self.player.hitbox.centerx, self.player.hitbox.centery, self.particles)
                     if self.player.state == "dead":
                         self.play_sound("death")
                         self._trigger_shake(12)
                         self.death_timer = 0
                 bullet.kill()
         
-        # 玩家 vs 敌人（接触伤害）
+        # 玩家 vs 敌人（接触伤害）— 使用hitbox
         if self.player.invincible_timer <= 0:
-            hit_enemies = pygame.sprite.spritecollide(self.player, self.level.enemies, False)
+            hit_enemies = [e for e in self.level.enemies if self.player.hitbox.colliderect(e.rect)]
             if hit_enemies:
                 self.player.hit(1)
                 self.play_sound("hit")
                 self._trigger_shake(4)
-                spawn_explosion(self.player.rect.centerx, self.player.rect.centery, self.particles)
+                spawn_explosion(self.player.hitbox.centerx, self.player.hitbox.centery, self.particles)
                 if self.player.state == "dead":
                     self.play_sound("death")
                     self._trigger_shake(12)
         
-        # 玩家 vs 道具
-        hit_powerups = pygame.sprite.spritecollide(self.player, self.level.powerups, True)
+        # 玩家 vs 道具 — 使用hitbox
+        hit_powerups = [pu for pu in self.level.powerups if self.player.hitbox.colliderect(pu.rect)]
         for pu in hit_powerups:
+            pu.kill()
             self.play_sound("powerup")
             if pu.powerup_type == "health":
                 self.player.heal(2)
@@ -459,11 +569,92 @@ class Game:
                 spawn_explosion(pu.rect.centerx, pu.rect.centery, self.particles)
     
     def _check_boss_spawn(self):
-        """检查是否需要生成Boss — 关卡末尾"""
-        if not self.boss_spawned and self.player.rect.x > 4200:
+        """检查是否需要生成Boss — 关卡末尾（最后1/4位置）"""
+        if not self.boss_spawned and self.player.hitbox.x > 3600:  # 4800 * 3/4 = 3600
             self.boss_spawned = True
             GY = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
-            self.boss = Boss(4400, GY - 200, self.assets)
+            boss_h = self.assets.get("boss").get_height()  # 使用实际精灵高度，防止悬浮
+            self.boss = Boss(3800, GY - boss_h, self.assets)
+
+    def _process_shop_click(self, click_pos, click_areas, nav_buttons):
+        """处理商店界面的鼠标点击"""
+        # 1. 检查购买按钮
+        for area in click_areas:
+            if self.ui._point_in_rect(click_pos, area["rect"]):
+                if area["can_buy"]:
+                    success, msg = self.player.shop_buy(area["item_id"])
+                    self.shop_message = msg
+                    self.shop_msg_timer = 120
+                    self.play_sound("powerup" if success else "hit")
+                else:
+                    self.shop_message = "金币或钻石不足"
+                    self.shop_msg_timer = 90
+                return
+
+        # 2. 检查导航按钮
+        for rect, name in nav_buttons:
+            if self.ui._point_in_rect(click_pos, rect):
+                if name == "继续游戏":
+                    self.shop_open = False
+                    self.play_sound("powerup")
+                elif name == "设置":
+                    self.settings_open = True
+                elif name == "重新开始":
+                    self.shop_open = False
+                    self.settings_open = False
+                    self._new_game()
+                elif name == "返回主菜单":
+                    self.shop_open = False
+                    self.settings_open = False
+                    self.state = "start"
+                    self.level = None
+                    self.player = None
+                return
+
+    def _process_settings_click(self, click_pos, areas):
+        """处理设置界面的鼠标点击"""
+        # 1. 检查复选框
+        for key, rect in areas["checkboxes"]:
+            if self.ui._point_in_rect(click_pos, rect):
+                self.settings[key] = not self.settings.get(key, False)
+                self.play_sound("powerup")
+                return
+
+        # 2. 检查滑块（点击设置音量）
+        for key, rect in areas["sliders"]:
+            if self.ui._point_in_rect(click_pos, rect):
+                ratio = (click_pos[0] - rect[0]) / max(1, rect[2])
+                ratio = max(0.0, min(1.0, ratio))
+                self.settings[key] = ratio
+                return
+
+        # 3. 检查循环选择器（精细度等）
+        for key, rect in areas.get("cyclers", []):
+            if self.ui._point_in_rect(click_pos, rect):
+                # 点击左半边=上一个，右半边=下一个
+                mid_x = rect[0] + rect[2] // 2
+                go_next = click_pos[0] >= mid_x
+                if key == "detail_level":
+                    opts = DETAIL_LEVEL_OPTIONS
+                    cur = self.settings.get("detail_level", 1)
+                    cur_idx = 0
+                    for i, o in enumerate(opts):
+                        if o["value"] == cur:
+                            cur_idx = i
+                            break
+                    if go_next:
+                        new_idx = (cur_idx + 1) % len(opts)
+                    else:
+                        new_idx = (cur_idx - 1) % len(opts)
+                    self.settings["detail_level"] = opts[new_idx]["value"]
+                    self.play_sound("powerup")
+                return
+
+        # 4. 返回按钮
+        if areas["back"] and self.ui._point_in_rect(click_pos, areas["back"]):
+            self.settings_open = False
+            self.play_sound("powerup")
+            return
     
     def _render(self):
         """渲染画面"""
@@ -515,6 +706,27 @@ class Game:
             # 通关界面
             if self.state == "level_complete":
                 self.ui.draw_level_complete(self.screen, self.score)
+            
+            # ==== 商店界面（覆盖在游戏画面之上）====
+            if self.shop_open and self.player and not self.settings_open:
+                click_areas, nav_buttons = self.ui.draw_shop(
+                    self.screen, self.player, self.mouse_pos, self.shop_message)
+                if self.mouse_click_pos:
+                    self._process_shop_click(self.mouse_click_pos, click_areas, nav_buttons)
+                    self.mouse_click_pos = None
+
+            # ==== 设置界面 ====
+            elif self.settings_open:
+                areas = self.ui.draw_settings_menu(self.screen, self.settings, self.mouse_pos)
+                if self.mouse_click_pos:
+                    self._process_settings_click(self.mouse_click_pos, areas)
+                    self.mouse_click_pos = None
+
+            # FPS显示（调试）
+            if self.settings.get("show_fps") and self.state == "playing":
+                fps = int(self.clock.get_fps())
+                fps_text = self.ui.tiny_font.render(f"FPS: {fps}", True, GREEN)
+                self.screen.blit(fps_text, (SCREEN_WIDTH - 80, SCREEN_HEIGHT - 20))
         
         elif self.state == "game_over":
             # 先绘制背景

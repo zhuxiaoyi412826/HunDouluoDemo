@@ -10,11 +10,11 @@ TITLE = "魂斗罗 - Contra"
 SPRITE_SCALE = 1.6  # 精灵放大比例
 
 # 物理常量
-GRAVITY = 1.2
+GRAVITY = 0.96       # 重力降低(1.2/1.25)，延长下落时间1.25倍
 PLAYER_SPEED = 6
-PLAYER_JUMP = -16
+PLAYER_JUMP = -20    # 跳跃力增加1.25倍(-16*1.25)
 MAX_FALL_SPEED = 18
-JUMP_CUT_VELOCITY = -5  # 提前松键时减低上升速度，实现可变跳跃高度
+JUMP_CUT_VELOCITY = -6  # 提前松键时减低上升速度，实现可变跳跃高度
 
 # 颜色定义
 BLACK = (0, 0, 0)
@@ -122,3 +122,31 @@ POWERUP_SIZE = 40
 # 屏幕震动参数
 SCREEN_SHAKE_DECAY = 0.85
 SCREEN_SHAKE_INTENSITY = 8
+
+# ==== 商店系统 ====
+START_GOLD = 500
+START_DIAMONDS = 5
+
+SHOP_ITEMS = [
+    {"id": "ammo",      "name": "弹药包",       "desc": "切换到机关枪并恢复弹药",           "gold": 25,  "diamond": 0},
+    {"id": "medkit",    "name": "急救包",       "desc": "立即恢复3点生命值",               "gold": 30,  "diamond": 0},
+    {"id": "food",      "name": "罐头",         "desc": "恢复1点生命值",                   "gold": 22,  "diamond": 0},
+    {"id": "water",     "name": "清水",         "desc": "恢复1点生命值",                   "gold": 18,  "diamond": 0},
+    {"id": "maxhp",     "name": "生命上限 +2",  "desc": "永久增加生命上限2并回满",         "gold": 70,  "diamond": 0},
+    {"id": "speed",     "name": "移速 +15%",   "desc": "永久增加移动速度",               "gold": 80,  "diamond": 0},
+    {"id": "damage",    "name": "伤害 +30%",   "desc": "永久增加所有武器伤害",           "gold": 90,  "diamond": 1},
+    {"id": "smg",       "name": "购买机关枪",   "desc": "立即切换到机关枪",               "gold": 160, "diamond": 1},
+    {"id": "laser_buy", "name": "购买激光枪",   "desc": "立即切换到激光枪",               "gold": 200, "diamond": 2},
+    {"id": "life_buy",  "name": "额外生命 +1",  "desc": "增加1条命",                      "gold": 150, "diamond": 0},
+]
+
+# 商店导航按钮
+SHOP_NAV_BUTTONS = ["继续游戏", "设置", "重新开始", "返回主菜单"]
+
+# ==== 绘制精细度 ====
+DETAIL_LEVEL_OPTIONS = [
+    {"value": 1, "label": "简单"},
+    {"value": 2, "label": "中等"},
+    {"value": 3, "label": "精细"},
+    {"value": 4, "label": "极致"},
+]

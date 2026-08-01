@@ -294,7 +294,7 @@ class Enemy(pygame.sprite.Sprite):
 
 
 class Boss(pygame.sprite.Sprite):
-    """Boss敌人 - 大型机甲"""
+    """Boss敌人 - 双头巨人守护者"""
     
     def __init__(self, x, y, assets):
         super().__init__()
@@ -364,7 +364,9 @@ class Boss(pygame.sprite.Sprite):
             dy = player.rect.centery - self.rect.centery
             if abs(dy) > 40:
                 self.rect.y += self.move_speed * (1 if dy > 0 else -1)
-            self.rect.y = max(20, min(SCREEN_HEIGHT - self.rect.height - 50, self.rect.y))
+            # 限制Boss不超出屏幕顶部，且不沉入地面
+            ground_top_y = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
+            self.rect.y = max(20, min(ground_top_y - self.rect.height, self.rect.y))
     
     def _next_pattern(self):
         """选择下一个攻击模式"""

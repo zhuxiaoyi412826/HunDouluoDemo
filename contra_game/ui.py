@@ -64,6 +64,14 @@ class UI:
         weapon_text = self.normal_font.render(f"武器: {weapon_name}", True, YELLOW)
         screen.blit(weapon_text, (300, 12))
         
+        # 金币
+        gold_text = self.normal_font.render(f"金币: {player.gold}", True, YELLOW)
+        screen.blit(gold_text, (500, 12))
+        
+        # 钻石
+        dia_text = self.normal_font.render(f"钻石: {player.diamonds}", True, CYAN)
+        screen.blit(dia_text, (640, 12))
+        
         # 分数
         score_text = self.normal_font.render(f"分数: {score}", True, WHITE)
         score_rect = score_text.get_rect()
@@ -81,8 +89,8 @@ class UI:
         
         # 操作提示（右下角）
         hints = [
-            "WASD:移动/瞄准 | 空格:跳跃 | 鼠标左键/J:射击",
-            "1-4:切换武器 | S(停留):趴下 | 鼠标准星瞄准"
+            "A/D:移动 | 空格:跳跃 | 鼠标左键/J:射击 | Q/W/E/Z/C:方向射击",
+            "1-4:切换武器 | S(按住):趴下 | B:商店 | 鼠标准星瞄准"
         ]
         for i, hint in enumerate(hints):
             hint_text = self.tiny_font.render(hint, True, GRAY)
@@ -131,12 +139,15 @@ class UI:
         # 操作说明
         controls = [
             "操作说明:",
-            "W A S D  -  移动 / 瞄准方向",
+            "A D  -  左右移动",
             "S 键按住  -  趴下",
-            "空格键   -  跳跃",
+            "空格键   -  跳跃（二连跳）",
             "鼠标左键 / J键  -  射击",
+            "Q W E Z C  -  方向射击",
+            "  (左上/正上/右上/左下/右下)",
             "鼠标移动  -  瞄准方向",
             "1/2/3/4  -  切换武器",
+            "B 键    -  打开商店",
             "",
             "收集道具图标获得强力武器!",
             "S=散弹  M=机关枪  L=激光",
@@ -218,3 +229,335 @@ class UI:
         overlay.set_alpha(alpha)
         overlay.fill(RED)
         screen.blit(overlay, (0, 0))
+
+    # ========== 商店界面 ==========
+    def draw_shop(self, screen, player, mouse_pos, shop_msg=""):
+        """绘制商店界面 — 返回 (click_areas, nav_buttons)"""
+        # 全不透明背景，完全遮盖游戏画面
+        screen.fill((12, 16, 28))
+
+        # ---- 顶部标题栏 ----
+        header_h = 70
+        pygame.draw.rect(screen, (22, 28, 44), (0, 0, SCREEN_WIDTH, header_h))
+        pygame.draw.line(screen, (60, 80, 130), (0, header_h), (SCREEN_WIDTH, header_h), 2)
+
+        title = self.big_font.render("商  店", True, WHITE)
+        screen.blit(title, (30, 12))
+        sub = self.tiny_font.render("按 B 或 Esc 关闭", True, GRAY)
+        screen.blit(sub, (30, 52))
+
+        # 货币面板（右上角，带背景框）
+        cur_x = SCREEN_WIDTH - 300
+        cur_y = 14
+        pygame.draw.rect(screen, (22, 32, 50), (cur_x, cur_y, 270, 42), border_radius=8)
+        pygame.draw.rect(screen, (60, 80, 130), (cur_x, cur_y, 270, 42), 1, border_radius=8)
+
+        gold_icon_x = cur_x + 16
+        pygame.draw.circle(screen, YELLOW, (gold_icon_x, cur_y + 21), 8)
+        pygame.draw.circle(screen, (180, 180, 0), (gold_icon_x, cur_y + 21), 8, 1)
+        gold_txt = self.small_font.render(f"{player.gold}", True, YELLOW)
+        screen.blit(gold_txt, (gold_icon_x + 14, cur_y + 10))
+
+        dia_x = cur_x + 150
+        pygame.draw.polygon(screen, CYAN, [
+            (dia_x, cur_y + 13), (dia_x + 7, cur_y + 21),
+            (dia_x, cur_y + 29), (dia_x - 7, cur_y + 21)
+        ])
+        pygame.draw.polygon(screen, (0, 180, 180), [
+            (dia_x, cur_y + 13), (dia_x + 7, cur_y + 21),
+            (dia_x, cur_y + 29), (dia_x - 7, cur_y + 21)
+        ], 1)
+        dia_txt = self.small_font.render(f"{player.diamonds}", True, CYAN)
+        screen.blit(dia_txt, (dia_x + 14, cur_y + 10))
+
+        # ---- 商品分类标签 ----
+        self._shop_click_areas = []
+        cat_y = header_h + 8
+        cats = [("消耗品", 0, 4), ("永久升级", 4, 7), ("武器解锁", 7, 10)]
+        for cat_name, start, end in cats:
+            cat_items = SHOP_ITEMS[start:end]
+            if not cat_items:
+                continue
+            # 分类标题
+            cat_txt = self.small_font.render(cat_name, True, (120, 160, 220))
+            screen.blit(cat_txt, (30, cat_y))
+            pygame.draw.line(screen, (50, 60, 90),
+                           (30 + cat_txt.get_width() + 10, cat_y + 12),
+                           (SCREEN_WIDTH - 30, cat_y + 12), 1)
+
+            # 商品卡片
+            card_y_start = cat_y + 30
+            self._draw_shop_items(screen, player, mouse_pos, cat_items,
+                                  card_y_start, start)
+            # 推进 Y 到下一个分类（双列布局，按行数计算）
+            rows = (len(cat_items) + 1) // 2
+            cat_y = card_y_start + rows * (44 + 5) + 12
+
+        # ---- 底部信息栏 ----
+        bot_y = SCREEN_HEIGHT - 90
+        pygame.draw.rect(screen, (22, 28, 44), (0, bot_y, SCREEN_WIDTH, 90))
+        pygame.draw.line(screen, (60, 80, 130), (0, bot_y), (SCREEN_WIDTH, bot_y), 2)
+
+        # 购买消息
+        if shop_msg:
+            msg_color = (100, 220, 120) if "成功" in shop_msg else (220, 80, 80)
+            msg_txt = self.small_font.render(shop_msg, True, msg_color)
+            screen.blit(msg_txt, (30, bot_y + 8))
+
+        # 导航按钮
+        nav_buttons = self._draw_shop_nav(screen, mouse_pos, bot_y + 40)
+
+        # 操作提示
+        hint = self.tiny_font.render("左键点击 [购买] 交易", True, GRAY)
+        screen.blit(hint, (SCREEN_WIDTH - hint.get_width() - 20, bot_y + 12))
+
+        click_areas = getattr(self, '_shop_click_areas', [])
+        return click_areas, nav_buttons
+
+    def _draw_shop_items(self, screen, player, mouse_pos, items, y_start, id_offset):
+        """绘制一组商品卡片（双列布局）"""
+        card_w = 420
+        card_h = 44
+        gap_x = 16
+        gap_y = 5
+        total_w = 2 * card_w + gap_x
+        card_x = (SCREEN_WIDTH - total_w) // 2
+
+        # 分类颜色
+        cat_colors = [
+            (80, 140, 80),   # 消耗品-绿
+            (140, 100, 180), # 升级-紫
+            (180, 120, 60),  # 武器-橙
+        ]
+        cat_idx = 0 if id_offset < 4 else (1 if id_offset < 7 else 2)
+
+        for i, item in enumerate(items):
+            col = i % 2
+            row = i // 2
+            x = card_x + col * (card_w + gap_x)
+            y = y_start + row * (card_h + gap_y)
+            is_hover = self._point_in_rect(mouse_pos, (x, y, card_w, card_h))
+            can_afford = player.gold >= item["gold"] and player.diamonds >= item["diamond"]
+
+            # 卡片背景
+            bg = (38, 46, 66) if not is_hover else (48, 60, 88)
+            pygame.draw.rect(screen, bg, (x, y, card_w, card_h), border_radius=6)
+
+            # 左侧分类色条
+            bar_color = cat_colors[cat_idx]
+            pygame.draw.rect(screen, bar_color, (x, y, 4, card_h), border_radius=2)
+
+            # 边框
+            border_color = (80, 100, 140) if is_hover else (55, 65, 95)
+            pygame.draw.rect(screen, border_color, (x, y, card_w, card_h), 1, border_radius=6)
+
+            # 商品名称
+            name = self.small_font.render(item["name"], True, WHITE)
+            screen.blit(name, (x + 14, y + 4))
+
+            # 描述
+            desc = self.tiny_font.render(item["desc"], True, (160, 170, 190))
+            screen.blit(desc, (x + 14, y + 26))
+
+            # 价格标签
+            price_str = f"{item['gold']}"
+            price_color = YELLOW if player.gold >= item["gold"] else (160, 60, 60)
+            price_txt = self.small_font.render(price_str, True, price_color)
+            price_x = x + card_w - 140
+            screen.blit(price_txt, (price_x, y + 10))
+            # 金币图标
+            pygame.draw.circle(screen, YELLOW, (price_x - 12, y + 18), 5)
+
+            if item["diamond"] > 0:
+                dia_str = f"+{item['diamond']}"
+                dia_color = CYAN if player.diamonds >= item["diamond"] else (160, 60, 60)
+                dia_txt = self.small_font.render(dia_str, True, dia_color)
+                screen.blit(dia_txt, (price_x + 50, y + 10))
+                pygame.draw.polygon(screen, CYAN, [
+                    (price_x + 44, y + 14), (price_x + 48, y + 18),
+                    (price_x + 44, y + 22), (price_x + 40, y + 18)
+                ])
+
+            # 购买按钮
+            btn_w, btn_h = 56, 28
+            btn_x = x + card_w - btn_w - 12
+            btn_y = y + (card_h - btn_h) // 2
+            if can_afford and is_hover:
+                btn_color = (60, 140, 220)
+            elif can_afford:
+                btn_color = (40, 90, 150)
+            else:
+                btn_color = (45, 45, 50)
+            pygame.draw.rect(screen, btn_color, (btn_x, btn_y, btn_w, btn_h), border_radius=5)
+            btn_txt = self.tiny_font.render("购买", True, WHITE if can_afford else GRAY)
+            screen.blit(btn_txt, btn_txt.get_rect(center=(btn_x + btn_w // 2, btn_y + btn_h // 2)))
+
+            self._shop_click_areas.append({
+                "rect": (btn_x, btn_y, btn_w, btn_h),
+                "item_id": item["id"],
+                "can_buy": can_afford,
+            })
+
+    def _draw_shop_nav(self, screen, mouse_pos, y):
+        """绘制导航按钮 — 返回 [(rect, action)]"""
+        buttons = []
+        btn_w, btn_h = 120, 32
+        gap = 8
+        total_w = len(SHOP_NAV_BUTTONS) * btn_w + (len(SHOP_NAV_BUTTONS) - 1) * gap
+        start_x = (SCREEN_WIDTH - total_w) // 2
+
+        for i, name in enumerate(SHOP_NAV_BUTTONS):
+            x = start_x + i * (btn_w + gap)
+            is_hover = self._point_in_rect(mouse_pos, (x, y, btn_w, btn_h))
+            if name == "继续游戏":
+                color = (50, 140, 80) if is_hover else (35, 90, 55)
+            elif name == "重新开始":
+                color = (140, 100, 50) if is_hover else (90, 65, 35)
+            elif name == "返回主菜单":
+                color = (120, 50, 50) if is_hover else (75, 35, 35)
+            else:
+                color = (50, 100, 160) if is_hover else (35, 65, 110)
+            pygame.draw.rect(screen, color, (x, y, btn_w, btn_h), border_radius=6)
+            pygame.draw.rect(screen, (80, 100, 140), (x, y, btn_w, btn_h), 1, border_radius=6)
+            text = self.tiny_font.render(name, True, WHITE)
+            screen.blit(text, text.get_rect(center=(x + btn_w // 2, y + btn_h // 2)))
+            buttons.append(((x, y, btn_w, btn_h), name))
+        return buttons
+
+    def draw_settings_menu(self, screen, settings, mouse_pos):
+        """绘制设置界面 — 返回可交互区域"""
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((12, 16, 28, 250))
+        screen.blit(overlay, (0, 0))
+
+        title = self.big_font.render("设置", True, WHITE)
+        screen.blit(title, (40, 25))
+
+        areas = {"checkboxes": [], "sliders": [], "cyclers": [], "back": None}
+
+        # 三栏布局
+        col_w = 280
+        gap = 20
+        start_x = 40
+        start_y = 90
+
+        # === 画面 ===
+        x = start_x
+        panel_h = 250
+        pygame.draw.rect(screen, (22, 28, 44), (x, start_y, col_w, panel_h), border_radius=8)
+        pygame.draw.rect(screen, (60, 80, 130), (x, start_y, col_w, panel_h), 1, border_radius=8)
+        screen.blit(self.normal_font.render("画面", True, WHITE), (x + 16, start_y + 12))
+
+        opts_display = [
+            ("show_fps", "显示 FPS"),
+            ("keep_screen", "亮屏"),
+        ]
+        for i, (key, label) in enumerate(opts_display):
+            cy = start_y + 60 + i * 36
+            checked = settings.get(key, False)
+            self._draw_checkbox(screen, x + 16, cy, label, checked, mouse_pos)
+            areas["checkboxes"].append((key, (x + 16, cy, 20, 20)))
+
+        # 精细度选择器
+        ps_y = start_y + 60 + 2 * 36 + 12
+        screen.blit(self.tiny_font.render("绘制精细度", True, (160, 170, 190)), (x + 16, ps_y))
+        cur_level = settings.get("detail_level", 1)
+        cur_label = "简单"
+        for opt in DETAIL_LEVEL_OPTIONS:
+            if opt["value"] == cur_level:
+                cur_label = opt["label"]
+                break
+        cycler_rect = self._draw_cycler(screen, x + 16, ps_y + 22, col_w - 32, cur_label, mouse_pos)
+        areas["cyclers"].append(("detail_level", cycler_rect))
+
+        # === 音频 ===
+        x2 = start_x + col_w + gap
+        pygame.draw.rect(screen, (22, 28, 44), (x2, start_y, col_w, panel_h), border_radius=8)
+        pygame.draw.rect(screen, (60, 80, 130), (x2, start_y, col_w, panel_h), 1, border_radius=8)
+        screen.blit(self.normal_font.render("音频", True, WHITE), (x2 + 16, start_y + 12))
+
+        for i, (key, label) in enumerate([("master_vol", "主音量"), ("ambient_vol", "环境音量")]):
+            sy = start_y + 60 + i * 50
+            screen.blit(self.tiny_font.render(label, True, (160, 170, 190)), (x2 + 16, sy))
+            slider_rect = self._draw_slider(screen, x2 + 16, sy + 22, col_w - 32, settings.get(key, 0.7))
+            areas["sliders"].append((key, slider_rect))
+
+        # === 调试 ===
+        x3 = start_x + (col_w + gap) * 2
+        pygame.draw.rect(screen, (22, 28, 44), (x3, start_y, col_w, panel_h), border_radius=8)
+        pygame.draw.rect(screen, (60, 80, 130), (x3, start_y, col_w, panel_h), 1, border_radius=8)
+        screen.blit(self.normal_font.render("调试", True, WHITE), (x3 + 16, start_y + 12))
+
+        opts_debug = [
+            ("inf_gold", "无限金币"),
+            ("inf_diamond", "无限钻石"),
+            ("inf_ammo", "无限弹药"),
+            ("god_mode", "无敌"),
+        ]
+        for i, (key, label) in enumerate(opts_debug):
+            cy = start_y + 50 + i * 35
+            checked = settings.get(key, False)
+            self._draw_checkbox(screen, x3 + 16, cy, label, checked, mouse_pos)
+            areas["checkboxes"].append((key, (x3 + 16, cy, 20, 20)))
+
+        # 返回按钮
+        bx, by, bw, bh = SCREEN_WIDTH // 2 - 60, SCREEN_HEIGHT - 60, 120, 36
+        is_hover = self._point_in_rect(mouse_pos, (bx, by, bw, bh))
+        color = (50, 120, 200) if is_hover else (35, 80, 140)
+        pygame.draw.rect(screen, color, (bx, by, bw, bh), border_radius=6)
+        text = self.tiny_font.render("返回 (B/Esc)", True, WHITE)
+        screen.blit(text, text.get_rect(center=(bx + bw // 2, by + bh // 2)))
+        areas["back"] = (bx, by, bw, bh)
+
+        return areas
+
+    def _draw_checkbox(self, screen, x, y, label, checked, mouse_pos):
+        """绘制复选框"""
+        is_hover = self._point_in_rect(mouse_pos, (x, y, 20, 20))
+        bg = (50, 120, 200) if checked else ((50, 55, 70) if is_hover else (35, 40, 55))
+        pygame.draw.rect(screen, bg, (x, y, 20, 20), border_radius=4)
+        pygame.draw.rect(screen, (80, 90, 120), (x, y, 20, 20), 1, border_radius=4)
+        if checked:
+            pygame.draw.line(screen, WHITE, (x + 5, y + 10), (x + 9, y + 14), 2)
+            pygame.draw.line(screen, WHITE, (x + 9, y + 14), (x + 15, y + 6), 2)
+        text = self.tiny_font.render(label, True, WHITE)
+        screen.blit(text, (x + 28, y + 2))
+
+    def _draw_slider(self, screen, x, y, w, ratio):
+        """绘制滑块 — 返回滑块轨道rect"""
+        h = 6
+        pygame.draw.rect(screen, (50, 55, 70), (x, y, w, h), border_radius=3)
+        fill_w = int(w * ratio)
+        pygame.draw.rect(screen, (50, 120, 200), (x, y, fill_w, h), border_radius=3)
+        # 把手
+        handle_x = x + fill_w - 6
+        pygame.draw.circle(screen, WHITE, (handle_x + 6, y + 3), 8)
+        pygame.draw.circle(screen, (50, 120, 200), (handle_x + 6, y + 3), 6)
+        return (x, y - 6, w, h + 12)
+
+    def _draw_cycler(self, screen, x, y, w, label, mouse_pos):
+        """绘制循环选择器按钮 — 返回按钮rect"""
+        h = 32
+        is_hover = self._point_in_rect(mouse_pos, (x, y, w, h))
+        bg = (48, 60, 88) if is_hover else (35, 42, 60)
+        pygame.draw.rect(screen, bg, (x, y, w, h), border_radius=6)
+        pygame.draw.rect(screen, (60, 80, 130), (x, y, w, h), 1, border_radius=6)
+
+        # 左右箭头
+        arrow_color = (120, 160, 220) if is_hover else (80, 100, 140)
+        # 左箭头
+        pygame.draw.polygon(screen, arrow_color, [
+            (x + 12, y + h // 2), (x + 20, y + 8), (x + 20, y + h - 8)])
+        # 右箭头
+        pygame.draw.polygon(screen, arrow_color, [
+            (x + w - 12, y + h // 2), (x + w - 20, y + 8), (x + w - 20, y + h - 8)])
+
+        # 当前值文字
+        text = self.tiny_font.render(label, True, WHITE)
+        screen.blit(text, text.get_rect(center=(x + w // 2, y + h // 2)))
+        return (x, y, w, h)
+
+    @staticmethod
+    def _point_in_rect(pt, rect):
+        """检测点是否在rect内"""
+        return rect[0] <= pt[0] <= rect[0] + rect[2] and rect[1] <= pt[1] <= rect[1] + rect[3]

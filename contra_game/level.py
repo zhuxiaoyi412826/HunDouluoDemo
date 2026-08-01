@@ -20,8 +20,9 @@ class Level:
         
         self.camera_x = 0
         self.level_length = LEVEL_LENGTH
-        
+
         self._build_level()
+        self._precompute_water_surfaces()
     
     def _build_level(self):
         """构建关卡 — 经典魂斗罗第一关，地形上移"""
@@ -30,62 +31,58 @@ class Level:
         
         # ==== 区域1: 丛林开场 (0-800) ====
         self._add_ground_row(0, 800, GY)
-        self._add_plat_row(160, 480, GY - tile * 3, "platform")
-        self._add_plat_block(544, GY - tile * 5, "platform", 3)
+        self._add_plat_row(160, 384, GY - tile * 3, "platform")
+        self._add_plat_block(544, GY - tile * 3, "platform", 2)
         
         # ==== 区域2: 第一座桥 + 游泳水域 (800-1280) ====
         # 水域（可游泳）
         self._add_swim_water(800, 1280, GY + tile)
         # 桥面（在水面上方2个tile）
         self._add_plat_row(800, 1280, GY, "platform")
-        self._add_plat_block(896, GY - tile * 3, "platform", 3)
-        self._add_plat_block(1152, GY - tile * 3, "platform", 2)
+        self._add_plat_block(928, GY - tile * 3, "platform", 2)
+        self._add_plat_block(1184, GY - tile * 3, "platform", 2)
         
-        # ==== 区域3: 高地攀升 (1280-1920) ====
+        # ==== 区域3: 高地攀升 (1280-1920) — 稀疏踏脚石 ====
         self._add_ground_row(1280, 1920, GY)
-        for i in range(6):
-            self._add_plat_block(1312 + i * 96, GY - tile * 2 - (i % 3) * tile, "platform", 2)
-        self._add_plat_row(1504, 1696, GY - tile * 5, "platform")
-        self._add_plat_row(1568, 1696, GY - tile * 7, "platform")
+        # 仅保留少量踏脚石
+        self._add_plat_block(1376, GY - tile * 3, "platform", 2)
+        self._add_plat_block(1600, GY - tile * 3, "platform", 2)
         
         # ==== 区域4: 断崖跳跃 (1920-2240) ====
-        grounds = [(1920, 1984), (2016, 2112), (2144, 2240)]
+        grounds = [(1920, 2016), (2080, 2160), (2224, 2240)]
         for start, end in grounds:
             self._add_ground_row(start, end, GY)
-        self._add_plat_block(1984, GY - tile * 2, "platform", 3)
-        self._add_plat_block(2112, GY - tile * 2, "platform", 2)
-        self._add_plat_row(1952, 2144, GY - tile * 5, "platform")
+        # 仅保留1个踏脚石帮助跨越，删除上方障碍
+        self._add_plat_block(2016, GY - tile * 2, "platform", 2)
         
         # ==== 区域5: 第二座桥 + 游泳水域 (2240-2720) ====
         self._add_swim_water(2240, 2720, GY + tile)
         self._add_plat_row(2240, 2720, GY, "platform")
-        self._add_plat_row(2336, 2624, GY - tile * 3, "platform")
-        self._add_plat_block(2400, GY - tile * 5, "platform", 4)
-        self._add_plat_block(2528, GY - tile * 5, "platform", 3)
+        # 删除桥面上方障碍，让玩家畅通
         
-        # ==== 区域6: 要塞外墙 (2720-3200) ====
+        # ==== 区域6: 要塞外墙 (2720-3200) — 稀疏 ====
         self._add_ground_row(2720, 3200, GY)
-        for x in range(2752, 3168, tile * 2):
-            self._add_plat_block(x, GY - tile * 3, "platform", 2)
-        self._add_plat_row(2848, 3072, GY - tile * 6, "platform")
+        # 间距5-6 tile，稀疏排列
+        self._add_plat_block(2816, GY - tile * 3, "platform", 2)
+        self._add_plat_block(3008, GY - tile * 3, "platform", 2)
+        self._add_plat_block(2912, GY - tile * 6, "platform", 2)
         
-        # ==== 区域7: Boss前据点 (3200-4200) ====
+        # ==== 区域7: Boss前据点 (3200-4200) — 大幅稀疏 ====
         self._add_ground_row(3200, 4200, GY)
-        # 防御平台群
-        for x in range(3232, 4160, tile * 3):
-            self._add_plat_block(x, GY - tile * 3, "platform", 2)
-        for x in range(3296, 4096, tile * 5):
-            self._add_plat_block(x, GY - tile * 5, "platform", 3)
-        # 单独高台
-        self._add_plat_block(3600, GY - tile * 7, "platform", 4)
+        # 仅保留少量踏脚石
+        self._add_plat_block(3328, GY - tile * 3, "platform", 2)
+        self._add_plat_block(3616, GY - tile * 3, "platform", 2)
+        self._add_plat_block(3904, GY - tile * 3, "platform", 2)
+        # 上层稀疏
+        self._add_plat_block(3472, GY - tile * 6, "platform", 2)
+        self._add_plat_block(3760, GY - tile * 6, "platform", 2)
+        self._add_plat_block(4048, GY - tile * 6, "platform", 2)
         
-        # ==== 区域8: Boss战场 (4200-4800) ====
+        # ==== 区域8: Boss战场 (4200-4800) — 稀疏 ====
         self._add_ground_row(4200, 4800, GY)
-        # Boss战平台
-        for x in range(4256, 4704, tile * 3):
-            self._add_plat_block(x, GY - tile * 3, "platform", 2)
-        for x in range(4320, 4640, tile * 4):
-            self._add_plat_block(x, GY - tile * 6, "platform", 3)
+        self._add_plat_block(4320, GY - tile * 3, "platform", 2)
+        self._add_plat_block(4544, GY - tile * 3, "platform", 2)
+        self._add_plat_block(4432, GY - tile * 6, "platform", 2)
         
         # === 敌人 ===
         self._spawn_enemies()
@@ -127,8 +124,25 @@ class Level:
         tile = TILE_SIZE
         sprite.image = self.assets.get(plat_type)
         sprite.rect = pygame.Rect(x, y, tile, tile)
+        sprite.plat_type = plat_type  # 记录类型，便于精细度切换时刷新
         self.platforms.add(sprite)
-    
+
+    def _precompute_water_surfaces(self):
+        """预渲染水域底色 Surface（渐变蓝），避免每帧逐像素绘制"""
+        self._water_surfaces = []
+        water_height = TILE_SIZE * 3 + 130
+        for x_start, x_end, gy in self.water_regions:
+            w = x_end - x_start
+            surf = pygame.Surface((w, water_height)).convert()
+            # 逐行填充渐变（只需一次，不再每帧重复）
+            for dy in range(water_height):
+                depth_ratio = dy / water_height
+                r = int(10 + depth_ratio * 15)
+                g = int(80 + depth_ratio * 80)
+                b = int(200 + (1 - depth_ratio) * 55)
+                pygame.draw.line(surf, (r, g, b), (0, dy), (w, dy))
+            self._water_surfaces.append((x_start, x_end, gy, surf))
+
     def _spawn_enemies(self):
         """生成敌人 — 合理数量，分布均匀"""
         random.seed(12345)
@@ -191,14 +205,14 @@ class Level:
         tile = TILE_SIZE
         
         powerups = [
-            (576, GY - tile*5 - 30, "spread"),
-            (1152, GY - tile*3 - 30, "machine"),
-            (1568, GY - tile*7 - 30, "laser"),
-            (2048, GY - tile*5 - 30, "health"),
-            (2432, GY - tile*5 - 30, "spread"),
-            (2752, GY - tile*3 - 30, "health"),
-            (3600, GY - tile*7 - 30, "machine"),
-            (4160, GY - tile*3 - 30, "life"),
+            (576, GY - tile*3 - 30, "spread"),
+            (1184, GY - tile*3 - 30, "machine"),
+            (1600, GY - tile*3 - 30, "laser"),
+            (2080, GY - tile*2 - 30, "health"),
+            (2560, GY - 30, "spread"),
+            (2816, GY - tile*3 - 30, "health"),
+            (3760, GY - tile*6 - 30, "machine"),
+            (4048, GY - tile*6 - 30, "life"),
         ]
         for px, py, ptype in powerups:
             self.powerups.add(PowerUp(px, py, ptype, self.assets))
@@ -253,52 +267,44 @@ class Level:
         self._draw_water(screen, ox, oy)
     
     def _draw_water(self, screen, ox, oy):
-        """绘制水域（深水可游泳区 — 明显蓝色水体）"""
+        """绘制水域（使用预渲染 Surface + 轻量动画叠加）"""
         import time
         t = time.time()
-        for x_start, x_end, gy in self.water_regions:
-            sx = x_start - self.camera_x + ox
-            ex = x_end - self.camera_x + ox
+        water_height = TILE_SIZE * 3 + 130
+
+        for x_start, x_end, gy, surf in self._water_surfaces:
+            sx = int(x_start - self.camera_x + ox)
+            ex = int(x_end - self.camera_x + ox)
             if ex < -100 or sx > SCREEN_WIDTH + 100:
                 continue
-            sy = gy + oy
-            water_height = TILE_SIZE * 3 + 130
-            
-            # === 水体底色（鲜艳蓝色） ===
-            for px in range(max(0, int(sx) - 4), min(SCREEN_WIDTH + 4, int(ex) + 4), 2):
-                wave = int(math.sin((px * 0.05 + t * 3) * 1.2) * 4)
-                for dy in range(water_height):
-                    depth_ratio = dy / water_height
-                    r = int(10 + depth_ratio * 15)
-                    g = int(80 + depth_ratio * 80)
-                    b = int(200 + (1 - depth_ratio) * 55)
-                    draw_y = sy + dy + wave
-                    if sx + draw_y - sy < SCREEN_HEIGHT and draw_y >= 0:
-                        pygame.draw.line(screen, (r, g, b), 
-                                       (px, draw_y), (px + 1, draw_y))
-            
-            # === 水面波浪（最亮层） ===
-            for px in range(max(0, int(sx)), min(SCREEN_WIDTH, int(ex)), 3):
+            sy = int(gy + oy)
+
+            # === 水体底色：直接 blit 预渲染 Surface（1次操作替代10万次draw.line） ===
+            # 加微小垂直波动模拟水面起伏
+            wave_offset = int(math.sin(t * 3) * 2)
+            screen.blit(surf, (sx, sy + wave_offset))
+
+            # === 水面波浪（最亮层 — 仅少量rect） ===
+            for px in range(max(0, sx), min(SCREEN_WIDTH, ex), 3):
                 wave = int(math.sin((px * 0.06 + t * 3.5)) * 4.5)
-                pygame.draw.rect(screen, (80, 180, 255), 
+                pygame.draw.rect(screen, (80, 180, 255),
                                (px, sy + wave - 2, 3, 5))
-            
+
             # === 白色浪花泡沫 ===
-            for px in range(max(0, int(sx)), min(SCREEN_WIDTH, int(ex)), 12):
+            for px in range(max(0, sx), min(SCREEN_WIDTH, ex), 12):
                 wave2 = int(math.sin(px * 0.1 + t * 5) * 2)
                 if (px // 12 + int(t * 2)) % 3 == 0:
                     pygame.draw.rect(screen, (200, 230, 255),
                                    (px - 4, sy + wave + wave2 - 1, 8, 3))
-            
+
             # === 河岸泥土边缘 ===
-            for px in range(max(0, int(sx)), min(SCREEN_WIDTH, int(ex)), TILE_SIZE):
+            for px in range(max(0, sx), min(SCREEN_WIDTH, ex), TILE_SIZE):
                 pygame.draw.rect(screen, BROWN, (px - 2, sy - 6, TILE_SIZE + 4, 8))
-                # 岸上草
                 pygame.draw.rect(screen, DARK_GREEN, (px + 4, sy - 10, 6, 6))
                 pygame.draw.rect(screen, (0, 130, 0), (px + 12, sy - 12, 5, 8))
-            
+
             # === 水底石头 ===
-            for px in range(max(0, int(sx)), min(SCREEN_WIDTH, int(ex)), 40):
+            for px in range(max(0, sx), min(SCREEN_WIDTH, ex), 40):
                 if (px // 40 + x_start // 100) % 3 != 0:
                     stone_y = sy + water_height - 10 - (px % 15)
                     pygame.draw.ellipse(screen, DARK_GRAY,
@@ -349,7 +355,7 @@ class Level:
                     pygame.draw.rect(screen, GREEN, (sx, enemy.rect.top - 8 + oy, bar_w * hp_ratio, bar_h))
         
         # Boss
-        if boss and boss.alive():
+        if boss and boss.health > 0:
             sx = boss.rect.x - self.camera_x + ox
             if -200 < sx < SCREEN_WIDTH + 200:
                 screen.blit(boss.image, (sx, boss.rect.y + oy))
@@ -364,7 +370,7 @@ class Level:
                 pygame.draw.rect(screen, GREEN, (bar_x, bar_y, bar_w * hp_ratio, bar_h))
                 # Boss名称
                 font = pygame.font.Font(None, 24)
-                name_text = font.render("BOSS - 机甲守卫", True, WHITE)
+                name_text = font.render("BOSS - 双头巨人守护者", True, WHITE)
                 screen.blit(name_text, (bar_x, bar_y - 18))
         
         # 玩家子弹
