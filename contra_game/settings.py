@@ -9,6 +9,11 @@ FPS = 60
 TITLE = "魂斗罗 - Contra"
 SPRITE_SCALE = 1.6  # 精灵放大比例
 
+# 角色类型
+CHAR_BILL = "bill"    # 比尔·雷泽（程序化绘制）
+CHAR_BEAST = "beast"  # 野兽（精灵图集）
+CHARACTERS = [CHAR_BILL, CHAR_BEAST]
+
 # 物理常量
 GRAVITY = 0.96       # 重力降低(1.2/1.25)，延长下落时间1.25倍
 PLAYER_SPEED = 6
@@ -88,7 +93,7 @@ BULLET_H = 6
 # 关卡设置
 LEVEL_LENGTH = 4800
 TILE_SIZE = 32
-GROUND_OFFSET_Y = 80  # 地形整体上移1个人物高度
+GROUND_OFFSET_Y = 200  # 地形整体上移约2.5个人物高度（80+120=200，新增1.5个人物高度）
 
 # 水域参数
 WATER_GRAVITY = 0.3      # 水中重力

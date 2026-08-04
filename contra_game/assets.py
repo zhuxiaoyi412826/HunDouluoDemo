@@ -30,6 +30,7 @@ class Assets:
         self._gen_explosion()
         self._gen_background()
         self._gen_platforms()
+        self._load_beast_spritesheet()
         self._scale_sprites()
     
     def _gen_player(self):
@@ -827,7 +828,207 @@ class Assets:
         hurt_overlay.fill((255, 100, 100, 120))
         boss_hurt.blit(hurt_overlay, (0, 0))
         self.sprites["boss_hurt"] = boss_hurt
+
+        # ==== Boss动画帧 ====
+        self._gen_boss_anim_frames(boss, w, h, cx, dl)
+
+    def _gen_boss_anim_frames(self, base_boss, w, h, cx, dl):
+        """生成Boss动画帧：行走2帧 + 攻击2帧 + 变身1帧"""
+        leg_top = 95
+        leg_h = 30
+        body_top = 42
+        arm_top = body_top + 6
+
+        # --- 行走帧1：左腿前迈，右腿后蹬 ---
+        walk1 = base_boss.copy()
+        # 擦除原腿部区域
+        leg_erase = pygame.Surface((w, leg_h + 5), pygame.SRCALPHA)
+        walk1.blit(leg_erase, (0, leg_top), special_flags=pygame.BLEND_RGBA_SUB)
+        # 重绘腿部（左腿前迈）
+        skin = (74, 93, 63); skin_hi = (107, 123, 91); skin_lo = (47, 58, 40)
+        armor = (90, 80, 60); armor_lo = (55, 48, 35)
+        pygame.draw.rect(walk1, skin, (cx - 34, leg_top, 18, 30))
+        pygame.draw.rect(walk1, skin_lo, (cx - 34, leg_top, 4, 30))
+        pygame.draw.rect(walk1, skin_hi, (cx - 22, leg_top, 4, 20))
+        pygame.draw.rect(walk1, armor, (cx - 36, leg_top + 12, 22, 6))
+        pygame.draw.rect(walk1, skin, (cx + 10, leg_top + 4, 18, 26))
+        pygame.draw.rect(walk1, skin_lo, (cx + 24, leg_top + 4, 4, 26))
+        pygame.draw.rect(walk1, skin_hi, (cx + 12, leg_top + 4, 4, 16))
+        pygame.draw.rect(walk1, armor, (cx + 8, leg_top + 14, 22, 6))
+        # 脚部
+        pygame.draw.rect(walk1, (30, 25, 15), (cx - 36, leg_top + 27, 22, 4))
+        pygame.draw.rect(walk1, (30, 25, 15), (cx + 8, leg_top + 27, 22, 4))
+        self.sprites["boss_walk1"] = walk1
+
+        # --- 行走帧2：右腿前迈，左腿后蹬 ---
+        walk2 = base_boss.copy()
+        walk2.blit(leg_erase, (0, leg_top), special_flags=pygame.BLEND_RGBA_SUB)
+        pygame.draw.rect(walk2, skin, (cx - 28, leg_top + 4, 18, 26))
+        pygame.draw.rect(walk2, skin_lo, (cx - 28, leg_top + 4, 4, 26))
+        pygame.draw.rect(walk2, skin_hi, (cx - 16, leg_top + 4, 4, 16))
+        pygame.draw.rect(walk2, armor, (cx - 30, leg_top + 14, 22, 6))
+        pygame.draw.rect(walk2, skin, (cx + 16, leg_top, 18, 30))
+        pygame.draw.rect(walk2, skin_lo, (cx + 30, leg_top, 4, 30))
+        pygame.draw.rect(walk2, skin_hi, (cx + 18, leg_top, 4, 20))
+        pygame.draw.rect(walk2, armor, (cx + 14, leg_top + 12, 22, 6))
+        pygame.draw.rect(walk2, (30, 25, 15), (cx - 30, leg_top + 27, 22, 4))
+        pygame.draw.rect(walk2, (30, 25, 15), (cx + 14, leg_top + 27, 22, 4))
+        self.sprites["boss_walk2"] = walk2
+
+        # --- 攻击帧1：双臂前伸（施法姿态）---
+        attack1 = base_boss.copy()
+        # 擦除原手臂区域
+        arm_erase = pygame.Surface((w, 70), pygame.SRCALPHA)
+        attack1.blit(arm_erase, (0, arm_top), special_flags=pygame.BLEND_RGBA_SUB)
+        # 重绘手臂（向前伸出）
+        body_w = 80
+        # 左臂前伸
+        pygame.draw.rect(attack1, skin, (cx - body_w // 2 - 4, arm_top + 10, 20, 14))
+        pygame.draw.rect(attack1, skin_lo, (cx - body_w // 2 - 4, arm_top + 10, 4, 14))
+        pygame.draw.rect(attack1, skin_hi, (cx - body_w // 2 + 6, arm_top + 10, 3, 10))
+        pygame.draw.rect(attack1, armor, (cx - body_w // 2 - 5, arm_top + 14, 22, 5))
+        pygame.draw.rect(attack1, armor, (cx - body_w // 2 - 5, arm_top + 14, 22, 1))
+        # 左拳前伸
+        pygame.draw.rect(attack1, skin, (cx - body_w // 2 - 10, arm_top + 8, 16, 14))
+        pygame.draw.rect(attack1, skin_lo, (cx - body_w // 2 - 10, arm_top + 14, 16, 8))
+        # 右臂前伸
+        pygame.draw.rect(attack1, skin, (cx + body_w // 2 - 16, arm_top + 10, 20, 14))
+        pygame.draw.rect(attack1, skin_lo, (cx + body_w // 2 + 0, arm_top + 10, 4, 14))
+        pygame.draw.rect(attack1, skin_hi, (cx + body_w // 2 - 10, arm_top + 10, 3, 10))
+        pygame.draw.rect(attack1, armor, (cx + body_w // 2 - 17, arm_top + 14, 22, 5))
+        pygame.draw.rect(attack1, armor, (cx + body_w // 2 - 17, arm_top + 14, 22, 1))
+        # 右拳前伸
+        pygame.draw.rect(attack1, skin, (cx + body_w // 2 - 6, arm_top + 8, 16, 14))
+        pygame.draw.rect(attack1, skin_lo, (cx + body_w // 2 - 6, arm_top + 14, 16, 8))
+        # 能量球（双拳之间）
+        pygame.draw.circle(attack1, (0, 200, 220), (cx, arm_top + 15), 8)
+        pygame.draw.circle(attack1, (100, 255, 255), (cx, arm_top + 15), 5)
+        pygame.draw.circle(attack1, (255, 255, 255), (cx, arm_top + 15), 2)
+        # 眼部发光（攻击时眼睛变红）
+        lx = cx - 22 - 2; rx = cx + 2
+        head_y = 4
+        pygame.draw.rect(attack1, (255, 50, 50), (lx + 6, head_y + 10, 4, 3))
+        pygame.draw.rect(attack1, (255, 150, 150), (lx + 7, head_y + 10, 2, 1))
+        pygame.draw.rect(attack1, (255, 50, 50), (rx + 12, head_y + 10, 4, 3))
+        pygame.draw.rect(attack1, (255, 150, 150), (rx + 13, head_y + 10, 2, 1))
+        self.sprites["boss_attack1"] = attack1
+
+        # --- 攻击帧2：双臂高举（咆哮姿态）---
+        attack2 = base_boss.copy()
+        attack2.blit(arm_erase, (0, arm_top), special_flags=pygame.BLEND_RGBA_SUB)
+        # 左臂高举
+        pygame.draw.rect(attack2, skin, (cx - body_w // 2 - 6, arm_top - 20, 14, 30))
+        pygame.draw.rect(attack2, skin_lo, (cx - body_w // 2 - 6, arm_top - 20, 4, 30))
+        pygame.draw.rect(attack2, skin_hi, (cx - body_w // 2 + 2, arm_top - 20, 3, 20))
+        pygame.draw.rect(attack2, armor, (cx - body_w // 2 - 7, arm_top - 5, 16, 5))
+        pygame.draw.rect(attack2, armor, (cx - body_w // 2 - 7, arm_top - 5, 16, 1))
+        # 左拳高举
+        pygame.draw.rect(attack2, skin, (cx - body_w // 2 - 8, arm_top - 28, 16, 12))
+        pygame.draw.rect(attack2, skin_lo, (cx - body_w // 2 - 8, arm_top - 22, 16, 6))
+        # 右臂高举
+        pygame.draw.rect(attack2, skin, (cx + body_w // 2 - 8, arm_top - 20, 14, 30))
+        pygame.draw.rect(attack2, skin_lo, (cx + body_w // 2 + 2, arm_top - 20, 4, 30))
+        pygame.draw.rect(attack2, skin_hi, (cx + body_w // 2 - 4, arm_top - 20, 3, 20))
+        pygame.draw.rect(attack2, armor, (cx + body_w // 2 - 9, arm_top - 5, 16, 5))
+        pygame.draw.rect(attack2, armor, (cx + body_w // 2 - 9, arm_top - 5, 16, 1))
+        # 右拳高举
+        pygame.draw.rect(attack2, skin, (cx + body_w // 2 - 8, arm_top - 28, 16, 12))
+        pygame.draw.rect(attack2, skin_lo, (cx + body_w // 2 - 8, arm_top - 22, 16, 6))
+        # 咆哮能量波（头顶）
+        for wy in range(arm_top - 35, arm_top - 25, 2):
+            alpha = int(180 * (1 - (arm_top - 25 - wy) / 10))
+            pygame.draw.rect(attack2, (255, 200, 0, alpha), (cx - 15, wy, 30, 2))
+        # 眼部发光（红色）
+        pygame.draw.rect(attack2, (255, 50, 50), (lx + 6, head_y + 10, 4, 3))
+        pygame.draw.rect(attack2, (255, 50, 50), (rx + 12, head_y + 10, 4, 3))
+        self.sprites["boss_attack2"] = attack2
+
+        # --- 变身帧：全身能量爆发 ---
+        transform = base_boss.copy()
+        # 全身金色发光覆盖
+        glow = pygame.Surface((w, h), pygame.SRCALPHA)
+        for ty in range(h):
+            alpha = int(80 * (1 - abs(ty - h // 2) / (h // 2)))
+            pygame.draw.line(glow, (255, 200, 0, alpha), (0, ty), (w, ty))
+        transform.blit(glow, (0, 0))
+        # 能量环（身体周围）
+        for ring_r in range(50, 75, 8):
+            ring_alpha = max(0, 200 - (ring_r - 50) * 8)
+            ring_surf = pygame.Surface((w, h), pygame.SRCALPHA)
+            pygame.draw.circle(ring_surf, (255, 220, 100, ring_alpha), (cx, h // 2), ring_r, 2)
+            transform.blit(ring_surf, (0, 0))
+        # 眼部超强发光（金色）
+        pygame.draw.rect(transform, (255, 255, 0), (lx + 5, head_y + 9, 6, 4))
+        pygame.draw.rect(transform, (255, 255, 0), (rx + 11, head_y + 9, 6, 4))
+        pygame.draw.rect(transform, (255, 255, 200), (lx + 6, head_y + 10, 4, 2))
+        pygame.draw.rect(transform, (255, 255, 200), (rx + 12, head_y + 10, 4, 2))
+        # 头顶能量柱
+        for py in range(0, head_y + 5):
+            pa = int(150 * (1 - py / (head_y + 5)))
+            pygame.draw.rect(transform, (255, 220, 100, pa), (cx - 4, py, 8, 1))
+            pygame.draw.rect(transform, (255, 255, 200, pa), (cx - 2, py, 4, 1))
+        self.sprites["boss_transform"] = transform
     
+    def _load_beast_spritesheet(self):
+        """加载Beast角色精灵图集，提取各动画帧"""
+        import os
+        sheet_path = os.path.join(os.path.dirname(__file__), "beast_spritesheet.png")
+        if not os.path.exists(sheet_path):
+            return
+
+        sheet = pygame.image.load(sheet_path).convert()
+        bg_color = sheet.get_at((5, 5))[:3]
+        sheet.set_colorkey(bg_color)
+
+        # 精灵图集行布局（通过像素分析得到）
+        rows = [
+            # (y_start, y_end, [(x_start, x_end), ...])
+            (3, 46, [(20, 50), (66, 103)]),           # Row1: idle/stand (2帧)
+            (53, 105, [(8, 62), (70, 121), (131, 166), (175, 222), (234, 269), (278, 325)]),  # Row2: attack (6帧)
+            (111, 153, [(9, 40), (61, 90), (108, 139), (152, 189), (204, 240), (257, 287)]),  # Row3: walk (6帧)
+            (168, 264, [(9, 43)]),                     # Row4: crawl (1帧，第2个太宽跳过)
+            (276, 315, [(2, 46), (58, 117), (129, 174), (185, 245), (264, 307), (318, 354), (365, 430)]),  # Row5: crouch/roll (7帧)
+        ]
+
+        # 统一帧高度（取每行实际高度）
+        def extract(y_s, y_e, x_s, x_e):
+            w = x_e - x_s + 1
+            h = y_e - y_s + 1
+            surf = pygame.Surface((w, h), pygame.SRCALPHA)
+            surf.blit(sheet, (0, 0), (x_s, y_s, w, h))
+            return surf
+
+        # idle/stand 帧
+        row1 = rows[0]
+        self.sprites["beast_stand"] = extract(row1[0], row1[1], *row1[2][0])
+        self.sprites["beast_idle"] = extract(row1[0], row1[1], *row1[2][1])
+
+        # run 帧（取Row3的6帧，用前4帧做循环）
+        row3 = rows[2]
+        for i, (xs, xe) in enumerate(row3[2][:4]):
+            self.sprites[f"beast_run{i+1}"] = extract(row3[0], row3[1], xs, xe)
+
+        # attack 帧（取Row2的4帧）
+        row2 = rows[1]
+        for i, (xs, xe) in enumerate(row2[2][:4]):
+            self.sprites[f"beast_attack{i+1}"] = extract(row2[0], row2[1], xs, xe)
+
+        # prone/crawl 帧
+        row4 = rows[3]
+        self.sprites["beast_prone"] = extract(row4[0], row4[1], *row4[2][0])
+
+        # roll/jump 帧（Row5的第3帧——蜷缩球形）
+        row5 = rows[4]
+        self.sprites["beast_jump"] = extract(row5[0], row5[1], *row5[2][2])
+        self.sprites["beast_fall"] = extract(row5[0], row5[1], *row5[2][4])
+
+        # dead 帧（使用prone帧灰化）
+        dead_surf = extract(row4[0], row4[1], *row4[2][0]).copy()
+        gray_surf = pygame.Surface(dead_surf.get_size(), pygame.SRCALPHA)
+        gray_surf.fill((100, 100, 100, 180))
+        dead_surf.blit(gray_surf, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        self.sprites["beast_dead"] = dead_surf
+
     def _gen_bullets(self):
         """生成子弹精灵"""
         # 玩家子弹
@@ -853,6 +1054,20 @@ class Assets:
         pygame.draw.circle(boss_bullet, MAGENTA, (5, 5), 5)
         pygame.draw.circle(boss_bullet, WHITE, (5, 5), 3)
         self.sprites["bullet_boss"] = boss_bullet
+
+        # 火球（Boss火球技能）
+        fb_size = 16
+        fireball = pygame.Surface((fb_size, fb_size), pygame.SRCALPHA)
+        cx, cy = fb_size // 2, fb_size // 2
+        # 外焰（暗红）
+        pygame.draw.circle(fireball, (180, 40, 0), (cx, cy), 8)
+        # 中焰（橙红）
+        pygame.draw.circle(fireball, (255, 100, 0), (cx, cy), 6)
+        # 内焰（黄色）
+        pygame.draw.circle(fireball, (255, 200, 0), (cx, cy), 4)
+        # 核心（白热）
+        pygame.draw.circle(fireball, (255, 255, 200), (cx, cy), 2)
+        self.sprites["bullet_fireball"] = fireball
     
     def _gen_powerups(self):
         """生成道具精灵"""
@@ -1064,8 +1279,14 @@ class Assets:
                         "enemy_soldier", "enemy_turret", "enemy_runner",
                         "enemy_flyer", "enemy_sniper", "enemy_heavy",
                         "boss", "boss_hurt",
+                        "boss_walk1", "boss_walk2",
+                        "boss_attack1", "boss_attack2", "boss_transform",
                         "bullet_player", "bullet_laser", "bullet_enemy",
-                        "bullet_boss",
+                        "bullet_boss", "bullet_fireball",
+                        "beast_stand", "beast_idle",
+                        "beast_run1", "beast_run2", "beast_run3", "beast_run4",
+                        "beast_attack1", "beast_attack2", "beast_attack3", "beast_attack4",
+                        "beast_prone", "beast_jump", "beast_fall", "beast_dead",
                         "powerup_spread", "powerup_machine", "powerup_laser",
                         "powerup_health", "powerup_life"]
         for key in keys_to_scale:

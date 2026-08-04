@@ -8,23 +8,27 @@ from settings import *
 class Player(pygame.sprite.Sprite):
     """玩家角色 - 支持移动、跳跃、趴下、鼠标瞄准射击、多武器"""
     
-    def __init__(self, x, y, assets):
+    def __init__(self, x, y, assets, char_type=CHAR_BILL):
         super().__init__()
         self.assets = assets
+        self.char_type = char_type
+
+        # hitbox固定尺寸（碰撞检测用，与精灵实际尺寸无关）
         self.width = int(40 * SPRITE_SCALE)
         self.height = int(48 * SPRITE_SCALE)
         self.prone_width = int(56 * SPRITE_SCALE)
         self.prone_height = int(22 * SPRITE_SCALE)
-        
+
         # 精灵和动画
-        self.image = assets.get("player_stand")
+        if char_type == CHAR_BEAST:
+            self.image = assets.get("beast_stand")
+        else:
+            self.image = assets.get("player_stand")
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
 
-        # 碰撞用矩形（角色身体，不含枪管画布padding）
-        # hitbox用于平台碰撞、边界检查、实体碰撞
-        # rect用于渲染位置（包含枪管画布的padding偏移）
+        # 碰撞用矩形（角色身体，固定尺寸，不含枪管画布padding）
         self.hitbox = pygame.Rect(x, y, self.width, self.height)
 
         # 物理
@@ -377,11 +381,9 @@ class Player(pygame.sprite.Sprite):
     def _update_animation(self):
         """更新动画 — 4帧奔跑 / 待机呼吸 / 跳跃上升·下落区分"""
         # 只在进入根本不同的状态时重置动画帧
-        # run↔stand 不重置（共享计时器），避免频繁切换导致动画卡住
         prev_state = getattr(self, "_prev_anim_state", None)
-        ground_states = {"stand", "run"}  # 地面状态组
+        ground_states = {"stand", "run"}
         if prev_state != self.state:
-            # 只在跨状态组切换时重置
             if prev_state is None or prev_state not in ground_states or self.state not in ground_states:
                 self.anim_timer = 0
                 self.anim_frame = 0
@@ -389,11 +391,15 @@ class Player(pygame.sprite.Sprite):
 
         self.anim_timer += 1
 
+        # === Beast角色使用精灵图集帧 ===
+        if self.char_type == CHAR_BEAST:
+            self._update_beast_animation()
+            return
+
         if self.state == "dead":
             self.image = self.assets.get("player_dead")
 
         elif self.state == "prone":
-            # 趴下呼吸动画：2帧交替（prone↔prone2，身体微微起伏）
             if self.anim_timer > 8:
                 self.anim_timer = 0
                 self.anim_frame = (self.anim_frame + 1) % 2
@@ -401,17 +407,14 @@ class Player(pygame.sprite.Sprite):
             self.image = self.assets.get(prone_frames[self.anim_frame % 2])
 
         elif self.state == "jump":
-            # 上升：顺时针旋转，蜷缩成球（完全看不到四肢）
             self.jump_spin_angle = (self.jump_spin_angle - 20) % 360
             self.image = pygame.transform.rotate(self._ball_sprite, self.jump_spin_angle)
 
         elif self.state == "fall":
-            # 下落：继续顺时针旋转但减速
             self.jump_spin_angle = (self.jump_spin_angle - 12) % 360
             self.image = pygame.transform.rotate(self._ball_sprite, self.jump_spin_angle)
 
         elif self.state == "run":
-            # 4帧循环：run1(左前迈)→run2(过渡)→run3(右前迈)→run4(过渡)
             if self.anim_timer > 5:
                 self.anim_timer = 0
                 self.anim_frame = (self.anim_frame + 1) % 4
@@ -419,7 +422,6 @@ class Player(pygame.sprite.Sprite):
             self.image = self.assets.get(run_frames[self.anim_frame % 4])
 
         else:
-            # 待机：静止1秒后开始呼吸动画（stand↔idle 交替）
             if self.anim_timer > 6:
                 self.anim_timer = 0
                 self.anim_frame = (self.anim_frame + 1) % 2
@@ -530,7 +532,56 @@ class Player(pygame.sprite.Sprite):
             # 球形态模式：中心对齐
             self.rect.centerx = self.hitbox.centerx
             self.rect.centery = self.hitbox.centery
-    
+
+    def _update_beast_animation(self):
+        """Beast角色动画 — 使用精灵图集帧"""
+        if self.state == "dead":
+            self.image = self.assets.get("beast_dead")
+
+        elif self.state == "prone":
+            self.image = self.assets.get("beast_prone")
+
+        elif self.state == "jump":
+            self.image = self.assets.get("beast_jump")
+            # 微旋转效果
+            self.jump_spin_angle = (self.jump_spin_angle - 10) % 360
+            self.image = pygame.transform.rotate(self.image, self.jump_spin_angle)
+
+        elif self.state == "fall":
+            self.image = self.assets.get("beast_fall")
+
+        elif self.state == "run":
+            if self.anim_timer > 6:
+                self.anim_timer = 0
+                self.anim_frame = (self.anim_frame + 1) % 4
+            run_frames = ["beast_run1", "beast_run2", "beast_run3", "beast_run4"]
+            self.image = self.assets.get(run_frames[self.anim_frame % 4])
+
+        else:
+            if self.anim_timer > 8:
+                self.anim_timer = 0
+                self.anim_frame = (self.anim_frame + 1) % 2
+            idle_frames = ["beast_stand", "beast_idle"]
+            self.image = self.assets.get(idle_frames[self.anim_frame % 2])
+
+        # 翻转
+        if not self.facing_right and self.state not in ("jump", "fall"):
+            self.image = pygame.transform.flip(self.image, True, False)
+
+        # 无敌闪烁
+        if self.invincible_timer > 0 and self.invincible_timer % 8 < 4:
+            self.image = self.image.copy()
+            self.image.set_alpha(120)
+
+        # 同步渲染rect（Beast不使用枪管画布，直接对齐hitbox底部）
+        if self.on_ground:
+            self.jump_spin_angle = 0
+
+        img_w, img_h = self.image.get_size()
+        self.rect = pygame.Rect(0, 0, img_w, img_h)
+        self.rect.centerx = self.hitbox.centerx
+        self.rect.bottom = self.hitbox.bottom
+
     def _check_bounds(self):
         """边界检查 — 使用hitbox进行边界判定"""
         if self.hitbox.left < 0:

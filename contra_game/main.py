@@ -60,9 +60,10 @@ class Game:
         self.ui = UI(self.assets)
         
         # 游戏状态
-        self.state = "start"  # start, playing, paused, game_over, level_complete
+        self.state = "start"  # start, char_select, playing, paused, game_over, level_complete
         self.score = 0
         self.level = None
+        self.selected_char = CHAR_BILL  # 默认角色
         
         # 精灵组
         self.all_sprites = pygame.sprite.Group()
@@ -242,10 +243,10 @@ class Game:
         self.enemy_bullets.empty()
         self.particles.empty()
         
-        # 创建玩家（站在地面上）— 使用实际图片高度计算
+        # 创建玩家（站在地面上）— 使用固定hitbox高度计算
         GY = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
-        player_h = self.assets.get("player_stand").get_height()
-        self.player = Player(100, GY - player_h, self.assets)
+        player_h = int(48 * SPRITE_SCALE)
+        self.player = Player(100, GY - player_h, self.assets, char_type=self.selected_char)
         
         # Boss
         self.boss = None
@@ -351,9 +352,20 @@ class Game:
         """处理按键"""
         if self.state == "start":
             if key == pygame.K_RETURN:
-                self._new_game()
+                self.state = "char_select"
             elif key == pygame.K_ESCAPE:
                 self.running = False
+
+        elif self.state == "char_select":
+            if key == pygame.K_LEFT or key == pygame.K_a:
+                self.ui.char_select_idx = (self.ui.char_select_idx - 1) % len(CHARACTERS)
+            elif key == pygame.K_RIGHT or key == pygame.K_d:
+                self.ui.char_select_idx = (self.ui.char_select_idx + 1) % len(CHARACTERS)
+            elif key == pygame.K_RETURN:
+                self.selected_char = CHARACTERS[self.ui.char_select_idx]
+                self._new_game()
+            elif key == pygame.K_ESCAPE:
+                self.state = "start"
         
         elif self.state == "playing":
             if key == pygame.K_p:
@@ -405,7 +417,7 @@ class Game:
             else:
                 if self.player.lives > 0:
                     GY = SCREEN_HEIGHT - TILE_SIZE * 2 - GROUND_OFFSET_Y
-                    player_h = self.assets.get("player_stand").get_height()
+                    player_h = int(48 * SPRITE_SCALE)
                     self.player.respawn(100, GY - player_h)
                     self.death_timer = 0
                     self.death_alpha = 0
@@ -662,6 +674,9 @@ class Game:
         
         if self.state == "start":
             self.ui.draw_start_screen(self.screen)
+
+        elif self.state == "char_select":
+            self.ui.draw_char_select_screen(self.screen)
         
         elif self.state in ("playing", "paused", "level_complete"):
             # 屏幕震动偏移

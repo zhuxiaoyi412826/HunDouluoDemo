@@ -21,6 +21,8 @@ class UI:
         
         # 闪烁计时器
         self.blink_timer = 0
+        # 角色选择索引
+        self.char_select_idx = 0
     
     @staticmethod
     def _get_chinese_font():
@@ -98,7 +100,74 @@ class UI:
             hint_rect.right = SCREEN_WIDTH - 10
             hint_rect.bottom = SCREEN_HEIGHT - 25 + i * 16
             screen.blit(hint_text, hint_rect)
-    
+
+    def draw_char_select_screen(self, screen):
+        """绘制角色选择界面"""
+        screen.fill((10, 15, 30))
+
+        # 标题
+        title = self.big_font.render("选择角色", True, YELLOW)
+        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, 80))
+        screen.blit(title, title_rect)
+
+        # 两个角色卡片
+        char_names = ["比尔·雷泽", "野兽 Beast"]
+        char_descs = ["经典魂斗罗战士\n程序化像素绘制\n配备旋转枪管", "X-Men蓝色猛兽\n精灵图集动画\n近战格斗专家"]
+        char_keys = ["player_stand", "beast_stand"]
+        card_w = 300
+        card_h = 360
+        gap = 40
+        total_w = card_w * 2 + gap
+        start_x = (SCREEN_WIDTH - total_w) // 2
+        card_y = 140
+
+        for i in range(2):
+            cx = start_x + i * (card_w + gap)
+            selected = (i == self.char_select_idx)
+
+            # 卡片背景
+            bg_color = (40, 60, 100) if selected else (25, 30, 50)
+            border_color = YELLOW if selected else (60, 70, 90)
+            pygame.draw.rect(screen, bg_color, (cx, card_y, card_w, card_h), border_radius=8)
+            pygame.draw.rect(screen, border_color, (cx, card_y, card_w, card_h), 3, border_radius=8)
+
+            # 角色名
+            name_color = YELLOW if selected else WHITE
+            name_text = self.normal_font.render(char_names[i], True, name_color)
+            name_rect = name_text.get_rect(center=(cx + card_w // 2, card_y + 30))
+            screen.blit(name_text, name_rect)
+
+            # 角色立绘
+            sprite = self.assets.get(char_keys[i])
+            if sprite:
+                sw, sh = sprite.get_size()
+                display_h = 160
+                scale = display_h / sh
+                display_w = int(sw * scale)
+                scaled = pygame.transform.scale(sprite, (display_w, display_h))
+                sprite_rect = scaled.get_rect(center=(cx + card_w // 2, card_y + 130))
+                screen.blit(scaled, sprite_rect)
+
+            # 角色描述
+            for li, line in enumerate(char_descs[i].split("\n")):
+                desc_color = (180, 200, 220) if selected else (120, 130, 150)
+                desc_text = self.small_font.render(line, True, desc_color)
+                screen.blit(desc_text, (cx + 30, card_y + 230 + li * 28))
+
+            # 选中箭头
+            if selected:
+                arrow = self.normal_font.render("◄", True, YELLOW)
+                screen.blit(arrow, (cx - 30, card_y + card_h // 2 - 16))
+                arrow2 = self.normal_font.render("►", True, YELLOW)
+                screen.blit(arrow2, (cx + card_w + 10, card_y + card_h // 2 - 16))
+
+        # 操作提示
+        self.blink_timer += 1
+        if (self.blink_timer // 30) % 2 == 0:
+            hint = self.normal_font.render("← → 切换角色    ENTER 确认    ESC 返回", True, WHITE)
+            hint_rect = hint.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50))
+            screen.blit(hint, hint_rect)
+
     def draw_start_screen(self, screen):
         """绘制开始界面"""
         screen.fill(BLACK)
@@ -132,7 +201,7 @@ class UI:
         # 闪烁提示
         self.blink_timer += 1
         if (self.blink_timer // 30) % 2 == 0:
-            start_text = self.big_font.render("按 ENTER 开始游戏", True, WHITE)
+            start_text = self.big_font.render("按 ENTER 选择角色", True, WHITE)
             start_rect = start_text.get_rect(center=(SCREEN_WIDTH//2, 390))
             screen.blit(start_text, start_rect)
         
